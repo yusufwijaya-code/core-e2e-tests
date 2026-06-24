@@ -53,4 +53,15 @@ export class LoginPage {
     // Confirm we are no longer on the login page.
     await expect(this.page).not.toHaveURL(/\/site\/login/);
   }
+
+  /**
+   * Log out by clearing all browser cookies (invalidates the PHP session) and
+   * navigating to the login page. This is safer than relying on a logout URL
+   * and avoids the "already logged in on another device" dialog on the next login.
+   */
+  async logout(): Promise<void> {
+    await this.page.context().clearCookies();
+    await this.page.goto('site/login');
+    await expect(this.page).toHaveURL(/\/site\/login/);
+  }
 }

@@ -58,6 +58,31 @@ export async function findEapNumsByStatus(): Promise<EapStatusNums> {
 }
 
 /**
+ * Read-only lookup of the OY! Payment Account COA number from the tenant DB.
+ * Source table: lk_mapcoa (key = 'OY! Payment Account', currencyID = 1 for IDR).
+ * Returns undefined when OY integration is not configured for this tenant.
+ * Used by J4/J5 tests to reliably find the OY COA without parsing inline JS.
+ */
+export async function findOyCoaNo(): Promise<string | undefined> {
+  const db = process.env.TENANT_DB_NAME;
+  if (!db) return undefined;
+  const conn = await readOnlyConnection();
+  try {
+    const [rows] = await conn.query(
+      `SELECT coaNo FROM \`${db}\`.lk_mapcoa
+       WHERE \`key\` = 'OY! Payment Account' AND currencyID = 1
+       LIMIT 1`,
+    );
+    const list = rows as Array<{ coaNo: string }>;
+    return list[0]?.coaNo || undefined;
+  } catch {
+    return undefined;
+  } finally {
+    await conn.end();
+  }
+}
+
+/**
  * Restore the local test tenant from a baseline dump, making the suite idempotent.
  *
  * Create the baseline once with:

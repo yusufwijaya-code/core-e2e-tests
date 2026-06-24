@@ -181,6 +181,26 @@ export class EmployeeAdvancePage extends GridPage {
   }
 
   /**
+   * Navigate to the index with the date range filter explicitly cleared.
+   *
+   * The controller pre-sets dateFrom/dateTo to the current month by default:
+   *   $model->dateFrom = date('01-m-Y');
+   *   $model->dateTo   = date('d-m-Y');
+   *
+   * Any record whose transaction date falls outside the current month would be
+   * invisible when we then apply a text filter by transaction number. Passing
+   * empty dateFrom/dateTo via query params overrides the session defaults so the
+   * search is date-unrestricted.
+   */
+  async openListNoDateFilter(): Promise<void> {
+    const params = new URLSearchParams({
+      'TrEmployeeAdvanceForm[dateFrom]': '',
+      'TrEmployeeAdvanceForm[dateTo]': '',
+    });
+    await this.page.goto(`${this.baseRoute}?${params.toString()}`);
+  }
+
+  /**
    * Force the rate field to zero regardless of the readonly state.
    * Used to trigger J3 validation (rate must be > 0) when the currency is IDR
    * which normally locks the rate to 1 and makes the field readonly.
@@ -196,13 +216,20 @@ export class EmployeeAdvancePage extends GridPage {
 
   /**
    * Delete a record from the index grid.
-   * Navigates to the list, filters by transaction number so only that row shows,
-   * clicks the delete link (data-action="delete"), then accepts the bootbox confirm.
-   * yii.confirm is overridden to use bootbox — there is no native browser dialog.
+   *
+   * Navigates directly with dateFrom/dateTo cleared AND the transaction number
+   * filter applied in one request — avoids the default monthly date range
+   * excluding records created outside the current month.
+   * Then clicks the delete link and accepts the bootbox confirm.
    */
   async deleteFromGrid(num: string): Promise<void> {
-    await this.openList();
-    await this.filter('TrEmployeeAdvanceForm[employeeAdvanceNum]', num);
+    // One-shot navigation: clear date filter + apply transaction number filter
+    const params = new URLSearchParams({
+      'TrEmployeeAdvanceForm[dateFrom]': '',
+      'TrEmployeeAdvanceForm[dateTo]': '',
+      'TrEmployeeAdvanceForm[employeeAdvanceNum]': num,
+    });
+    await this.page.goto(`${this.baseRoute}?${params.toString()}`);
     await this.page.waitForLoadState('networkidle');
     await this.page.locator('a[data-action="delete"]').first().click();
     // bootbox confirm appears (yii.confirm override)

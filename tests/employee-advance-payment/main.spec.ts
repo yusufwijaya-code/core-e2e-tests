@@ -1,8 +1,8 @@
-import { type Page } from '@playwright/test';
 import { test, expect } from '../../src/fixtures/auth';
 import { EmployeeAdvancePage } from '../../src/pages/menu/EmployeeAdvancePage';
 import { FormPage } from '../../src/pages/FormPage';
-import { findEapNumsByStatus, type EapStatusNums } from '../../src/fixtures/db';
+import { LoginPage } from '../../src/pages/LoginPage';
+import { findEapNumsByStatus, findOyCoaNo, type EapStatusNums } from '../../src/fixtures/db';
 import data from '../../src/fixtures/data/employee-advance-payment.json';
 
 /**
@@ -131,21 +131,23 @@ test.describe('Employee Advance Payment - create', () => {
   });
 
   test('J4: OY CoA with decimal total is blocked client-side', async ({ page, asAuthorizer: _ }) => {
+    // Query DB directly for the OY! Payment Account COA — more reliable than parsing
+    // the inline JS variable coaNoOy which may be empty if the API call failed.
+    const oyCoaNo = await findOyCoaNo();
+    test.skip(!oyCoaNo, 'OY! Payment Account COA not configured in lk_mapcoa - J4 cannot be triggered.');
+
     const form = new FormPage(page);
     const eap = new EmployeeAdvancePage(page);
-
     await eap.openCreate();
-    const cfg = await eap.readFormConfig();
-    test.skip(!cfg.coaNoOy, 'OY CoA (coaNoOy) not configured for this tenant - J4 cannot be triggered.');
 
-    const oyOptionExists = await page.locator(`#coaNoInput option[value="${cfg.coaNoOy}"]`).count() > 0;
-    test.skip(!oyOptionExists, 'OY CoA value not found in the dropdown - J4 cannot be triggered.');
+    const oyOptionExists = await page.locator(`#coaNoInput option[value="${oyCoaNo}"]`).count() > 0;
+    test.skip(!oyOptionExists, 'OY CoA not available in the Cash/Bank dropdown - J4 cannot be triggered.');
 
     // Compute a valid date so J2 does NOT also fire and create a double popup.
     const date = await eap.computeValidDate().catch(() => null);
     test.skip(!date, 'No valid date for this tenant — cannot isolate J4 without J2 also triggering.');
 
-    await eap.fillValidAuto({ date: date!, coaNo: cfg.coaNoOy, total: data.oy.decimalTotal });
+    await eap.fillValidAuto({ date: date!, coaNo: oyCoaNo, total: data.oy.decimalTotal });
     await eap.save();
 
     await form.expectClientModal(/decimal|OY Payment/i);
@@ -154,24 +156,25 @@ test.describe('Employee Advance Payment - create', () => {
   });
 
   test('J5: OY CoA with total below minimum is blocked client-side', async ({ page, asAuthorizer: _ }) => {
+    const oyCoaNo = await findOyCoaNo();
+    test.skip(!oyCoaNo, 'OY! Payment Account COA not configured in lk_mapcoa - J5 cannot be triggered.');
+
     const form = new FormPage(page);
     const eap = new EmployeeAdvancePage(page);
-
     await eap.openCreate();
+
+    const oyOptionExists = await page.locator(`#coaNoInput option[value="${oyCoaNo}"]`).count() > 0;
+    test.skip(!oyOptionExists, 'OY CoA not available in the Cash/Bank dropdown - J5 cannot be triggered.');
+
+    // minLimitOy still comes from the form's inline JS (not stored in DB)
     const cfg = await eap.readFormConfig();
-    test.skip(!cfg.coaNoOy, 'OY CoA (coaNoOy) not configured for this tenant - J5 cannot be triggered.');
     test.skip(!cfg.minLimitOy || Number(cfg.minLimitOy) <= 0, 'minLimitOy is zero or not set - J5 cannot be triggered.');
 
-    const oyOptionExists = await page.locator(`#coaNoInput option[value="${cfg.coaNoOy}"]`).count() > 0;
-    test.skip(!oyOptionExists, 'OY CoA value not found in the dropdown - J5 cannot be triggered.');
-
-    // Compute a valid date so J2 does NOT also fire and create a double popup.
     const date = await eap.computeValidDate().catch(() => null);
     test.skip(!date, 'No valid date for this tenant — cannot isolate J5 without J2 also triggering.');
 
-    // Use an integer total that is below the minimum limit
     const belowMin = String(Math.max(0, Number(cfg.minLimitOy) - 1));
-    await eap.fillValidAuto({ date: date!, coaNo: cfg.coaNoOy, total: belowMin });
+    await eap.fillValidAuto({ date: date!, coaNo: oyCoaNo, total: belowMin });
     await eap.save();
 
     await form.expectClientModal(/min amount|minimum/i);
@@ -212,7 +215,9 @@ test.describe('Employee Advance Payment - search & filter', () => {
   test('filter by transaction number shows only the matching record', async ({ page, asAuthorizer: _ }) => {
     test.skip(!nums.newNum, 'No New-status record in DB - cannot filter by known number.');
     const eap = new EmployeeAdvancePage(page);
-    await eap.openList();
+    // Clear date filter first — the controller defaults to current month, which would
+    // exclude records whose transaction date is outside the current month.
+    await eap.openListNoDateFilter();
 
     await eap.filter('TrEmployeeAdvanceForm[employeeAdvanceNum]', nums.newNum!);
     await page.waitForLoadState('networkidle');
@@ -223,7 +228,7 @@ test.describe('Employee Advance Payment - search & filter', () => {
 
   test('filter with no match shows empty grid state', async ({ page, asAuthorizer: _ }) => {
     const eap = new EmployeeAdvancePage(page);
-    await eap.openList();
+    await eap.openListNoDateFilter();
 
     await eap.filter('TrEmployeeAdvanceForm[employeeAdvanceNum]', 'ZZZNOTEXIST999');
     await page.waitForLoadState('networkidle');
@@ -236,7 +241,7 @@ test.describe('Employee Advance Payment - search & filter', () => {
 
   test('filter by employee dropdown shows filtered results without error', async ({ page, asAuthorizer: _ }) => {
     const eap = new EmployeeAdvancePage(page);
-    await eap.openList();
+    await eap.openListNoDateFilter();
 
     const filterSel = '[name="TrEmployeeAdvanceForm[employeeCode]"]';
     const optionCount = await page.locator(`${filterSel} option`).count();
@@ -252,7 +257,7 @@ test.describe('Employee Advance Payment - search & filter', () => {
 
   test('navigating to index with no params clears all filters', async ({ page, asAuthorizer: _ }) => {
     const eap = new EmployeeAdvancePage(page);
-    await eap.openList();
+    await eap.openListNoDateFilter();
 
     // Apply a filter so the input has a value
     const filterSel = '[name="TrEmployeeAdvanceForm[employeeAdvanceNum]"]';
@@ -268,7 +273,7 @@ test.describe('Employee Advance Payment - search & filter', () => {
 
   test('F6: filter with special characters does not crash the grid', async ({ page, asAuthorizer: _ }) => {
     const eap = new EmployeeAdvancePage(page);
-    await eap.openList();
+    await eap.openListNoDateFilter();
 
     // SQL-injection-like string; the server must escape it safely
     await eap.filter('TrEmployeeAdvanceForm[employeeAdvanceNum]', "'; DROP TABLE--");
@@ -289,10 +294,20 @@ test.describe('Employee Advance Payment - view', () => {
   });
 
   test('view page loads with transaction number in breadcrumb', async ({ page, asAuthorizer: _ }) => {
-    test.skip(!nums.newNum, 'No New-status record in DB.');
+    // Create a fresh record so we are guaranteed to have access to it.
+    // Using nums.newNum from DB risks picking a record from another user/branch.
+    const form = new FormPage(page);
     const eap = new EmployeeAdvancePage(page);
-    await eap.openView(nums.newNum!);
-    await expect(page.locator('.breadcrumb')).toContainText(nums.newNum!);
+    await eap.openCreate();
+    const date = await eap.computeValidDate().catch(() => null);
+    test.skip(!date, 'No valid date — cannot create a record to view.');
+    await eap.fillValidAuto({ date: date! });
+    await eap.save();
+    const num = await form.getFlashTransNum();
+    expect(num).toBeTruthy();
+
+    await eap.openView(num!);
+    await expect(page.locator('.breadcrumb')).toContainText(num!);
   });
 
   test('view page is readonly: no Save button, has Cancel button', async ({ page, asAuthorizer: _ }) => {
@@ -321,11 +336,20 @@ test.describe('Employee Advance Payment - update', () => {
   });
 
   test('update page loads for a New-status record', async ({ page, asAuthorizer: _ }) => {
-    test.skip(!nums.newNum, 'No New-status record in DB.');
+    // Create a fresh record so we are guaranteed to have access to it.
+    const form = new FormPage(page);
     const eap = new EmployeeAdvancePage(page);
-    await eap.openUpdate(nums.newNum!);
+    await eap.openCreate();
+    const date = await eap.computeValidDate().catch(() => null);
+    test.skip(!date, 'No valid date — cannot create a record to update.');
+    await eap.fillValidAuto({ date: date! });
+    await eap.save();
+    const num = await form.getFlashTransNum();
+    expect(num).toBeTruthy();
+
+    await eap.openUpdate(num!);
     await expect(page.locator('#btnSave')).toBeVisible();
-    await expect(page.locator('.breadcrumb')).toContainText(nums.newNum!);
+    await expect(page.locator('.breadcrumb')).toContainText(num!);
   });
 
   test('update of a Released record is blocked: redirects to index with error', async ({ page, asAuthorizer: _ }) => {
@@ -389,7 +413,7 @@ test.describe('Employee Advance Payment - hide/show & status guards', () => {
   test('delete link is visible in grid for a New record (authorizer)', async ({ page, asAuthorizer: _ }) => {
     test.skip(!nums.newNum, 'No New-status record in DB.');
     const eap = new EmployeeAdvancePage(page);
-    await eap.openList();
+    await eap.openListNoDateFilter();
     await eap.filter('TrEmployeeAdvanceForm[employeeAdvanceNum]', nums.newNum!);
     await page.waitForLoadState('networkidle');
     await expect(page.locator('a[data-action="delete"]')).toBeVisible();
@@ -398,7 +422,7 @@ test.describe('Employee Advance Payment - hide/show & status guards', () => {
   test('delete link for Released record carries a non-New status (JS will block it)', async ({ page, asAuthorizer: _ }) => {
     test.skip(!nums.releasedNum, 'No Released-status record in DB.');
     const eap = new EmployeeAdvancePage(page);
-    await eap.openList();
+    await eap.openListNoDateFilter();
     await eap.filter('TrEmployeeAdvanceForm[employeeAdvanceNum]', nums.releasedNum!);
     await page.waitForLoadState('networkidle');
 
@@ -422,7 +446,7 @@ test.describe('Employee Advance Payment - delete', () => {
   test('D2: delete blocked for Released record - JS shows blocking alert', async ({ page, asAuthorizer: _ }) => {
     test.skip(!nums.releasedNum, 'No Released-status record in DB.');
     const eap = new EmployeeAdvancePage(page);
-    await eap.openList();
+    await eap.openListNoDateFilter();
 
     await eap.filter('TrEmployeeAdvanceForm[employeeAdvanceNum]', nums.releasedNum!);
     await page.waitForLoadState('networkidle');
@@ -442,11 +466,15 @@ test.describe('Employee Advance Payment - delete', () => {
     await expect(page).toHaveURL(/employee-advance-payment($|\/index|\?)/i);
   });
 
-  test('D1: create a record then delete it from the grid', async ({ page, asAuthorizer: _ }) => {
+  test('D1: create a New record as operator then delete it from the grid', async ({ page }) => {
+    // Operator creates the record (status = New). New records can be deleted by any user.
+    // No fixture used — we log in manually so we control the session explicitly.
+    const login = new LoginPage(page);
     const form = new FormPage(page);
     const eap = new EmployeeAdvancePage(page);
 
-    // Step 1: Create a fresh New record
+    // Step 1: Login as operator and create a New record
+    await login.login(process.env.QA_OPERATOR_USER!, process.env.QA_OPERATOR_PASS!);
     await eap.openCreate();
     const date = await eap.computeValidDate().catch(() => null);
     test.skip(!date, 'Cannot create a record to delete: no valid date for this tenant.');
@@ -455,11 +483,11 @@ test.describe('Employee Advance Payment - delete', () => {
     await eap.save();
     await form.expectFlashSuccess();
 
-    // Step 2: Extract transaction number from the success flash message
+    // Step 2: Extract transaction number from the success flash
     const newNum = await form.getFlashTransNum();
     expect(newNum).toBeTruthy();
 
-    // Step 3: Delete from the grid (filter -> delete link -> bootbox Yes -> redirect)
+    // Step 3: Delete from the grid (status = New → deletable by any user)
     await eap.deleteFromGrid(newNum!);
 
     // Step 4: Success flash must appear after redirect to index
@@ -470,25 +498,26 @@ test.describe('Employee Advance Payment - delete', () => {
 // --- 7. Authorize -----------------------------------------------------------
 
 test.describe('Employee Advance Payment - authorize', () => {
-  /** Create a fresh New record and return its transaction number. Returns null if no valid date. */
-  async function createFreshRecord(page: Page): Promise<string | null> {
+  test('approve a New record: success flash shown, redirected to index', async ({ page }) => {
+    const login = new LoginPage(page);
     const form = new FormPage(page);
     const eap = new EmployeeAdvancePage(page);
+
+    // Step 1: Login as operator and create a New record
+    await login.login(process.env.QA_OPERATOR_USER!, process.env.QA_OPERATOR_PASS!);
     await eap.openCreate();
     const date = await eap.computeValidDate().catch(() => null);
-    if (!date) return null;
-    await eap.fillValidAuto({ date });
+    test.skip(!date, 'Could not create a record to approve (no valid date for this tenant).');
+    await eap.fillValidAuto({ date: date! });
     await eap.save();
-    return (await form.getFlashTransNum()) ?? null;
-  }
+    const num = await form.getFlashTransNum();
+    expect(num).toBeTruthy();
 
-  test('approve a New record: success flash shown, redirected to index', async ({ page, asAuthorizer: _ }) => {
-    const form = new FormPage(page);
-    const eap = new EmployeeAdvancePage(page);
+    // Step 2: Logout (clear cookies) then login as authorizer
+    await login.logout();
+    await login.login(process.env.QA_AUTHORIZER_USER!, process.env.QA_AUTHORIZER_PASS!);
 
-    const num = await createFreshRecord(page);
-    test.skip(!num, 'Could not create a record to approve (no valid date for this tenant).');
-
+    // Step 3: Approve the record
     await eap.openAuthorize(num!);
     await expect(page.locator(eap.sel.btnApprove)).toBeVisible();
     await eap.approveRecord();
@@ -497,13 +526,26 @@ test.describe('Employee Advance Payment - authorize', () => {
     await form.expectFlashSuccess();
   });
 
-  test('reject a New record: success flash shown, redirected to index', async ({ page, asAuthorizer: _ }) => {
+  test('reject a New record: success flash shown, redirected to index', async ({ page }) => {
+    const login = new LoginPage(page);
     const form = new FormPage(page);
     const eap = new EmployeeAdvancePage(page);
 
-    const num = await createFreshRecord(page);
-    test.skip(!num, 'Could not create a record to reject (no valid date for this tenant).');
+    // Step 1: Login as operator and create a New record
+    await login.login(process.env.QA_OPERATOR_USER!, process.env.QA_OPERATOR_PASS!);
+    await eap.openCreate();
+    const date = await eap.computeValidDate().catch(() => null);
+    test.skip(!date, 'Could not create a record to reject (no valid date for this tenant).');
+    await eap.fillValidAuto({ date: date! });
+    await eap.save();
+    const num = await form.getFlashTransNum();
+    expect(num).toBeTruthy();
 
+    // Step 2: Logout (clear cookies) then login as authorizer
+    await login.logout();
+    await login.login(process.env.QA_AUTHORIZER_USER!, process.env.QA_AUTHORIZER_PASS!);
+
+    // Step 3: Reject the record
     await eap.openAuthorize(num!);
     await expect(page.locator(eap.sel.btnReject)).toBeVisible();
     await eap.rejectRecord();
@@ -515,14 +557,20 @@ test.describe('Employee Advance Payment - authorize', () => {
   test('A3: view a non-existent transaction number shows an error (404 or redirect)', async ({ page, asAuthorizer: _ }) => {
     const eap = new EmployeeAdvancePage(page);
     await eap.openView('FAKENUM999DOESNOTEXIST');
+    await page.waitForLoadState('domcontentloaded');
 
-    // Controller calls findModel() which throws NotFoundHttpException (renders 404)
-    // OR redirects back to the list. Either is acceptable — what must NOT happen is a success page.
-    const is404 = await page.locator('h1, h2').filter({ hasText: /404|not found/i }).isVisible();
+    // Yii2 shows a 404/error page (.site-error div) or redirects to list with flash error.
+    // Use count() > 0 rather than isVisible() to avoid assertion timeouts.
+    const is404 =
+      (await page.locator('.site-error').count()) > 0 ||
+      (await page.getByText(/not found|page not found|does not exist/i).count()) > 0;
+
     const isRedirected =
       page.url().includes('employee-advance-payment') && !page.url().includes('view');
-    const hasErrorFlash = await page.locator('.alert-danger, .alert-error').isVisible();
 
+    const hasErrorFlash = (await page.locator('.alert-danger, .alert-error').count()) > 0;
+
+    // Any of these outcomes is acceptable — what must NOT happen is a success page.
     expect(is404 || isRedirected || hasErrorFlash).toBeTruthy();
   });
 });
