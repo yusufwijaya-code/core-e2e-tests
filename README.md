@@ -220,7 +220,7 @@ so most cases work without configuration. You only need to edit
 | `selectOption` fails | Dropdown option value differs from code | Inspect the `<select>` in browser devtools; fix `data.json` |
 | Browse employee click fails | Modal row selector changed | Update `pickFirstEmployee()` in `EmployeeAdvancePage.ts` via `codegen` |
 | Client modal assertion fails | Wording differs (bootbox vs SweetAlert) | Adjust the `/regex/` in the spec |
-| DB query error | Wrong credentials or DB name | Fix `DB_*` in `.env.local`; verify with `node scripts/discover.cjs` |
+| DB query error | Wrong credentials or DB name | Fix `DB_*` in `.env.local`; verify with `node scripts/employee-advance-payment/discover.cjs` |
 | API calls fail behind the UI | `apiBaseUrl` not pointing locally | Fix `fnb-backend/config/params_local.php` |
 | Tests create data that clashes | Stale DB state | Enable `RESET_DB=true` and create a baseline dump |
 
@@ -271,8 +271,9 @@ tests/
     COVERAGE.md                    what is / isn't covered
 
 scripts/
-  sync-db-env.cjs                  copies DB credentials from go-core-api/app.local.env
-  discover.cjs                     schema discovery (run once to verify DB connection)
+  sync-db-env.cjs                  general: copies DB credentials from go-core-api/app.local.env
+  employee-advance-payment/
+    discover.cjs                   EAP: schema discovery, sample records per status
 ```
 
 ## Test case summary

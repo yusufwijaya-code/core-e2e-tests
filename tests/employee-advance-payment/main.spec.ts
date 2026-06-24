@@ -91,7 +91,14 @@ test.describe('Employee Advance Payment - create', () => {
     const eap = new EmployeeAdvancePage(page);
 
     await eap.openCreate();
-    await eap.fillValidAuto();
+    // Compute a valid date so J2 (end-period) does NOT also fire and create a double popup.
+    const date = await eap.computeValidDate().catch(() => null);
+    test.skip(
+      !date,
+      'No valid date for this tenant — cannot isolate J3 without J2 also triggering.',
+    );
+
+    await eap.fillValidAuto({ date: date! });
     // Wait for currency-change AJAX (auto-fills rate) to complete
     await page.waitForLoadState('networkidle');
     // Force rate to 0 - bypasses readonly that IDR currency normally enforces
@@ -108,7 +115,14 @@ test.describe('Employee Advance Payment - create', () => {
     const eap = new EmployeeAdvancePage(page);
 
     await eap.openCreate();
-    await eap.fillValidAuto({ total: data.zeroTotal });
+    // Compute a valid date so J2 does NOT also fire and create a double popup.
+    const date = await eap.computeValidDate().catch(() => null);
+    test.skip(
+      !date,
+      'No valid date for this tenant — cannot isolate J6 without J2 also triggering.',
+    );
+
+    await eap.fillValidAuto({ date: date!, total: data.zeroTotal });
     await eap.save();
 
     await form.expectClientModal(/total|amount|0/i);
@@ -127,8 +141,11 @@ test.describe('Employee Advance Payment - create', () => {
     const oyOptionExists = await page.locator(`#coaNoInput option[value="${cfg.coaNoOy}"]`).count() > 0;
     test.skip(!oyOptionExists, 'OY CoA value not found in the dropdown - J4 cannot be triggered.');
 
-    // Select OY CoA and use a decimal total (e.g. 1000000.50)
-    await eap.fillValidAuto({ coaNo: cfg.coaNoOy, total: data.oy.decimalTotal });
+    // Compute a valid date so J2 does NOT also fire and create a double popup.
+    const date = await eap.computeValidDate().catch(() => null);
+    test.skip(!date, 'No valid date for this tenant — cannot isolate J4 without J2 also triggering.');
+
+    await eap.fillValidAuto({ date: date!, coaNo: cfg.coaNoOy, total: data.oy.decimalTotal });
     await eap.save();
 
     await form.expectClientModal(/decimal|OY Payment/i);
@@ -148,9 +165,13 @@ test.describe('Employee Advance Payment - create', () => {
     const oyOptionExists = await page.locator(`#coaNoInput option[value="${cfg.coaNoOy}"]`).count() > 0;
     test.skip(!oyOptionExists, 'OY CoA value not found in the dropdown - J5 cannot be triggered.');
 
+    // Compute a valid date so J2 does NOT also fire and create a double popup.
+    const date = await eap.computeValidDate().catch(() => null);
+    test.skip(!date, 'No valid date for this tenant — cannot isolate J5 without J2 also triggering.');
+
     // Use an integer total that is below the minimum limit
     const belowMin = String(Math.max(0, Number(cfg.minLimitOy) - 1));
-    await eap.fillValidAuto({ coaNo: cfg.coaNoOy, total: belowMin });
+    await eap.fillValidAuto({ date: date!, coaNo: cfg.coaNoOy, total: belowMin });
     await eap.save();
 
     await form.expectClientModal(/min amount|minimum/i);

@@ -48,14 +48,20 @@ export class FormPage {
   }
 
   /**
-   * Dismiss any open bootbox/swal modal by clicking its OK or close button.
-   * Useful as cleanup after negative-path tests that leave a validation modal open.
+   * Dismiss ALL open bootbox/swal modals.
+   * beforeSubmit can fire several smallAlert() calls simultaneously (one per failed
+   * J-rule), so multiple bootbox modals may be stacked. This loops until none remain.
    */
   async dismissModal(): Promise<void> {
-    const okBtn = this.page
-      .locator('.bootbox .btn-primary, .swal2-popup .swal2-confirm')
-      .first();
-    if (await okBtn.isVisible()) await okBtn.click();
+    for (let i = 0; i < 6; i++) {
+      const okBtn = this.page
+        .locator('.bootbox .btn-primary, .swal2-popup .swal2-confirm')
+        .first();
+      if (!(await okBtn.isVisible())) break;
+      await okBtn.click();
+      // wait for the modal close animation before checking for the next one
+      await this.page.waitForTimeout(400);
+    }
   }
 
   /**
