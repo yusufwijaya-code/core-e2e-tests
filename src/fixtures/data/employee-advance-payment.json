@@ -1,0 +1,25 @@
+{
+  "_comment": "Adjust these values to match the master data seeded in your local test tenant.",
+  "validCreate": {
+    "date": "2026-06-20",
+    "employee": "EMP001",
+    "branch": "1",
+    "currency": "1",
+    "coa": "1101.01",
+    "total": "1000000"
+  },
+  "dateBeforeEndPeriod": "2000-01-01",
+  "zeroTotal": "0",
+  "oy": {
+    "coa": "REPLACE_WITH_OY_COA",
+    "decimalTotal": "1000000.50",
+    "belowMinLimit": "1000",
+    "minLimit": 10000
+  },
+  "existingRecords": {
+    "_comment": "Transaction numbers expected to exist in the baseline for status/hide-show tests.",
+    "newStatusNum": "REPLACE_WITH_NEW_STATUS_NUM",
+    "authorizedNum": "REPLACE_WITH_AUTHORIZED_NUM",
+    "releasedNum": "REPLACE_WITH_RELEASED_NUM"
+  }
+}

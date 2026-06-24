@@ -1,0 +1,24 @@
+{
+  "name": "core-e2e-tests",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Local-only UI end-to-end tests that drive the fnb-backend PHP UI (which calls go-core-api). LOCAL USE ONLY.",
+  "scripts": {
+    "test": "playwright test",
+    "test:headed": "playwright test --headed",
+    "test:login": "playwright test tests/login.spec.ts",
+    "test:eap": "playwright test tests/employee-advance-payment/",
+    "test:eap:headed": "playwright test tests/employee-advance-payment/ --headed",
+    "report": "if exist playwright-report (playwright show-report) else echo No report found. Run 'npm test' first.",
+    "codegen": "playwright codegen",
+    "install:browsers": "playwright install chromium",
+    "clean": "if exist test-results rmdir /s /q test-results & if exist playwright-report rmdir /s /q playwright-report & echo Cleaned."
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.48.0",
+    "@types/node": "^20.0.0",
+    "dotenv": "^16.4.5",
+    "mysql2": "^3.11.0",
+    "typescript": "^5.6.0"
+  }
+}
