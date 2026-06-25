@@ -57,6 +57,49 @@ export async function findEapNumsByStatus(): Promise<EapStatusNums> {
   }
 }
 
+export interface MjStatusNums {
+  newNum?: string;
+  waitingNum?: string;
+  authorizedNum?: string;
+  rejectedNum?: string;
+  releasedNum?: string;
+}
+
+/**
+ * Read-only lookup of one memorial-journal transaction number per status from the tenant
+ * DB. Drives the status / hide-show tests against existing data (no writes). Returns an
+ * empty object if TENANT_DB_NAME is not configured. Table: tr_memorialjournalhead.
+ */
+export async function findMjNumsByStatus(): Promise<MjStatusNums> {
+  const db = process.env.TENANT_DB_NAME;
+  if (!db) {
+    console.log('[db] TENANT_DB_NAME not set — Memorial Journal status tests will be skipped.');
+    return {};
+  }
+  const conn = await readOnlyConnection();
+  try {
+    const pick = async (statusId: number): Promise<string | undefined> => {
+      const [rows] = await conn.query(
+        `SELECT memorialJournalNum AS num FROM \`${db}\`.tr_memorialjournalhead
+         WHERE statusID = ? AND memorialJournalNum <> ''
+         ORDER BY memorialJournalNum DESC LIMIT 1`,
+        [statusId],
+      );
+      const list = rows as Array<{ num: string }>;
+      return list[0]?.num;
+    };
+    return {
+      newNum: await pick(STATUS.New),
+      waitingNum: await pick(38), // WaitingForApproval
+      authorizedNum: await pick(STATUS.Authorized),
+      rejectedNum: await pick(STATUS.Rejected),
+      releasedNum: await pick(STATUS.Released),
+    };
+  } finally {
+    await conn.end();
+  }
+}
+
 /**
  * Read-only lookup of the OY! Payment Account COA number from the tenant DB.
  * Source table: lk_mapcoa (key = 'OY! Payment Account', currencyID = 1 for IDR).

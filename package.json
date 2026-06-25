@@ -9,6 +9,8 @@
     "test:login": "playwright test tests/login.spec.ts",
     "test:eap": "playwright test tests/employee-advance-payment/",
     "test:eap:headed": "playwright test tests/employee-advance-payment/ --headed",
+    "test:mj": "playwright test tests/memorial-journal/",
+    "test:mj:headed": "playwright test tests/memorial-journal/ --headed",
     "report": "if exist playwright-report (playwright show-report) else echo No report found. Run 'npm test' first.",
     "codegen": "playwright codegen",
     "install:browsers": "playwright install chromium",

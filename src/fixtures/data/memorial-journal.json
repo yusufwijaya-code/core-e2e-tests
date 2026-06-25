@@ -1,0 +1,14 @@
+{
+  "_comment": "Values for Memorial Journal E2E. Detail master data (branch/account/currency/cost center) is auto-picked from the rendered page, so only amounts and edge values live here.",
+  "validAmount": "1000000",
+  "unbalancedDebit": "1000000",
+  "unbalancedCredit": "900000",
+  "decimalAmount": "1000000.50",
+  "largeAmount": "999999999",
+  "negativeAmount": "-100",
+  "zeroAmount": "0",
+  "additionalInfo": "E2E balanced memorial journal",
+  "specialInfo": "Tëst-101 & Co. (QA) \"balanced\" 50% +=:;,.?/",
+  "longNotes": "0123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789EXTRA",
+  "rejectReason": "E2E rejection reason"
+}

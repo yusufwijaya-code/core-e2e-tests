@@ -143,6 +143,10 @@ npm run test:headed
 npm run test:eap
 npm run test:eap:headed
 
+# Memorial Journal only
+npm run test:mj
+npm run test:mj:headed
+
 # Login smoke only
 npm run test:login
 
@@ -252,12 +256,14 @@ src/
     FormPage.ts                    flash / bootbox modal assertions and helpers
     menu/
       EmployeeAdvancePage.ts       EAP selectors, fillValidAuto, delete/approve/reject flows
+      MemorialJournalPage.ts       MJ selectors, double-entry debit/credit rows, browse-account flow
   fixtures/
     auth.ts                        asAuthorizer / asOperator role-based login fixtures
-    db.ts                          read-only DB queries (findEapNumsByStatus)
+    db.ts                          read-only DB queries (findEapNumsByStatus, findMjNumsByStatus)
     global-setup.ts                restores DB baseline when RESET_DB=true
     data/
       employee-advance-payment.json  test dataset (dates, totals, OY config)
+      memorial-journal.json          test dataset (amounts, edge values)
     uploads/
       test-upload.xlsx             valid Excel fixture for upload tests
       wrong-format.txt             invalid format fixture for upload rejection test
@@ -269,6 +275,11 @@ tests/
                                    update, hide/show, delete, authorize
     upload.spec.ts                 5 cases: Upload A (Excel) + Upload B (attachment)
     COVERAGE.md                    what is / isn't covered
+  memorial-journal/
+    main.spec.ts                   double-entry create + validation + filter + view +
+                                   update + hide/show + delete + authorize + edge
+    upload.spec.ts                 index Upload modal, required-file, wrong-format
+    COVERAGE.md                    what is / isn't covered
 
 scripts/
   sync-db-env.cjs                  general: copies DB credentials from go-core-api/app.local.env
@@ -277,6 +288,8 @@ scripts/
 ```
 
 ## Test case summary
+
+### Employee Advance Payment
 
 | Group | Cases | Key scenarios |
 |-------|-------|---------------|
@@ -290,4 +303,20 @@ scripts/
 | Upload | 5 | Excel modal, wrong format, valid xlsx, attachment ×2 |
 | Login | 1 | Smoke login |
 | **Total** | **37** | |
+
+### Memorial Journal (double-entry)
+
+| Group | Cases | Key scenarios |
+|-------|-------|---------------|
+| Create | 5 | Balanced single/multi-line, subtotal & difference math, additionalInfo |
+| Validation | 8 | J9 balance, one-sided block, J1 future date, DT1–DT6 detail rules |
+| Search/Filter | 5 | Grid+toolbar, filter by num, empty state, clear, SQL-injection chars |
+| View | 2 | Read-only (no Save/Add), Authorized = no Approve/Reject |
+| Update | 3 | Loads for New, balance re-enforced, Authorized access guard |
+| Hide/Show | 5 | Authorizer vs operator buttons, wrong-status redirect, toolbar |
+| Delete | 3 | Create+delete, multi-delete & multi-print require selection |
+| Authorize | 4 | Approve, Reject, non-existent authorize/view error |
+| Edge | 4 | Date=today, decimal balance, special chars, non-existent view |
+| Upload | 3 | Index modal, required file, wrong-format rejected |
+| **Total** | **42** | Full test-case doc: `claude-skills/test-case/memorial-journal-test-case.md` |
 # core-e2e-tests
